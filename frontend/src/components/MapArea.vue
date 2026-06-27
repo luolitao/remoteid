@@ -61,7 +61,7 @@
     <div id="credits">Remote ID Monitor</div>
 
     <!-- 轨迹回放控制条 -->
-    <div v-if="selectedDrone" id="replayBar">
+   <div v-if="showReplayBar" id="replayBar" style="display: flex !important;">
       <span class="font-bold" style="color: var(--TXTCOLOR1)">{{
         selectedDrone.uas_id || selectedDrone.mac
       }}</span>
@@ -73,21 +73,13 @@
         class="w-32"
         @input="onTimelineChange"
       />
-      <button
-        class="sidebarButton"
-        style="font-size: 11px; padding: 1px 6px"
-        @click="togglePlayback"
-      >
+      <button class="sidebarButton" style="font-size: 11px; padding: 1px 6px" @click="togglePlayback">
         {{ isPlaying ? '⏸' : '▶' }}
       </button>
       <button class="sidebarButton" style="font-size: 11px; padding: 1px 6px" @click="stopPlayback">
         ■
       </button>
-      <button
-        class="text-xs"
-        style="color: var(--TXTCOLOR2)"
-        @click="$emit('update:selectedDrone', null)"
-      >
+      <button class="text-xs" style="color: var(--TXTCOLOR2)" @click="closeReplayBar">
         ✕
       </button>
     </div>
@@ -121,6 +113,9 @@ const currentMapType = ref('tianditu')
 const timelinePosition = ref(0)
 const isPlaying = ref(false)
 let playbackInterval = null
+const showReplayBar = ref(false)
+// 在 setup 函数内，引入 createDroneIcon 后
+const playbackIcon = createDroneIcon('orange', 24) // 橙色，尺寸 24px，更醒目
 
 const TDT_TOKEN = '66ad6f2f6216ab57401ed9907e94cd43'
 const mapTypeOptions = [
@@ -240,7 +235,9 @@ const createPopupContent = (drone) => `
     <b>${drone.uas_id || 'Unknown'}</b><br>
     MAC: ${drone.mac}<br>
     Alt: ${drone.altitude ? drone.altitude.toFixed(1) : 'N/A'}m<br>
-    <button class="view-details-btn" data-mac="${drone.mac}" style="margin-top:4px; padding:2px 6px; background: var(--ACCENT); color:#fff; border:none; border-radius:2px; cursor:pointer; font-size:11px;">Details</button>
+    <button class="view-details-btn" data-mac="${drone.mac}" 
+    style="margin-top:4px; padding:2px 6px; background: var(--ACCENT); color:#fff; border:none; border-radius:2px; cursor:pointer; font-size:11px;">
+    Details</button>
   </div>
 `
 
@@ -295,7 +292,7 @@ const updateDroneMarkers = (drones) => {
       marker.setPopupContent(createPopupContent(drone))
     } else {
       const marker = L.marker([drone.latitude, drone.longitude], {
-        icon: createDroneIcon(color, 12),
+        icon: createDroneIcon(color, 16),
       }).addTo(map.value)
       marker.bindPopup(createPopupContent(drone))
       droneMarkers.value[drone.mac] = marker
@@ -321,7 +318,7 @@ const updateDroneMarker = (mac, droneData) => {
     // ✅ 核心修复：情况 B：Marker 不存在 -> 直接创建！
     const color = getDroneColor(droneData)
     const marker = L.marker([lat, lng], {
-      icon: createDroneIcon(color, 12),
+      icon: createDroneIcon(color, 16),
     }).addTo(map.value)
 
     marker.bindPopup(createPopupContent(droneData, mac))
@@ -331,19 +328,20 @@ const updateDroneMarker = (mac, droneData) => {
 
 // ✅ 核心修复：监听 selectedDrone 的变化，自动移动地图
 // ✅ 核心修复：使用 () => props.selectedDrone 来监听
+// 监听外部 selectedDrone，有效时显示回放栏
 watch(
   () => props.selectedDrone,
   (newDrone) => {
     if (newDrone && map.value) {
       const lat = parseFloat(newDrone.latitude)
       const lng = parseFloat(newDrone.longitude)
+      showReplayBar.value = true              
+      openReplayBar(newDrone)
 
       // 严格校验坐标
       if (!isNaN(lat) && !isNaN(lng) && lat !== 0 && lng !== 0) {
         // 使用 flyTo 产生平滑的飞行动画
-        map.value.flyTo([lat, lng], 16, {
-          duration: 0.8, // 动画时间 0.8 秒
-        })
+        map.value.flyTo([lat, lng], 16, {duration: 0.8, }) // 动画时间 0.8 秒 
 
         // 自动打开对应的 Marker 弹窗
         if (droneMarkers.value[newDrone.mac]) {
@@ -352,8 +350,11 @@ watch(
       } else {
         logger.warn('⚠️ 选中无人机但坐标无效，无法移动地图:', { lat, lng, mac: newDrone.mac })
       }
+    }else {
+      showReplayBar.value = false
     }
   },
+  { immediate: true, deep: true }
 )
 
 // 监听 Store 数据变化，自动批量更新
@@ -364,6 +365,7 @@ watch(
   },
   { deep: true },
 )
+
 
 // ---- 轨迹与回放逻辑 ----
 const clearTrajectories = () => {
@@ -396,14 +398,14 @@ const showSelectedTrajectory = async () => {
   if (!map.value || !props.selectedDrone) return
   clearTrajectories()
   logger.info(`✅ 活跃的无人机: ${props.selectedDrone.mac} `)
-  
+
   if (props.selectedDrone.mac) {
     await showDroneTrajectory(props.selectedDrone.mac)
   } else {
     // 若无选中，则显示所有（或提示）
     logger.warn('⚠️ 当前没有活跃的无人机，开始加载所有无人机的轨迹...')
     showAllTrajectories()
-  } 
+  }
 }
 
 const showDroneTrajectory = async (mac) => {
@@ -450,6 +452,33 @@ const loadDroneTrajectory = async (mac) => {
 }
 
 let currentTrajectoryPoints = []
+
+// 回放栏显式控制
+const openReplayBar = (drone) => {
+  if (!drone) return
+
+  // 先强制隐藏，再显示，触发重新渲染
+  showReplayBar.value = false
+  nextTick(() => {
+    // 加载轨迹数据
+    loadDroneTrajectory(drone.mac).then((points) => {
+      currentTrajectoryPoints.value = points || []
+      showReplayBar.value = true
+    }).catch((err) => {
+      console.error('Failed to load trajectory:', err)
+      // 即使加载失败，也显示回放栏（无轨迹点）
+      showReplayBar.value = true
+    })
+  })
+}
+
+// 关闭回放栏（仅隐藏，不影响选中状态）
+const closeReplayBar = () => {
+  showReplayBar.value = false
+  // 不清空 selectedDrone
+}
+
+
 const togglePlayback = async () => {
   if (!props.selectedDrone) return
   if (isPlaying.value) {
@@ -503,18 +532,35 @@ const startPlayback = () => {
 
 const updatePlaybackMarker = (idx) => {
   const p = currentTrajectoryPoints[idx]
-  if (!p) return
+  if (!p || !map.value) return
+
+  // 移除旧标记
   if (playbackMarkers.value[props.selectedDrone.mac]) {
     map.value.removeLayer(playbackMarkers.value[props.selectedDrone.mac])
+    delete playbackMarkers.value[props.selectedDrone.mac]
   }
-  const marker = L.circleMarker([p.latitude, p.longitude], {
-    radius: 6,
-    color: 'var(--ACCENT)',
-    fillColor: '#fff',
-    fillOpacity: 1,
-    weight: 2,
-  }).addTo(map.value)
-  playbackMarkers.value[props.selectedDrone.mac] = marker
+
+  try {
+    // 使用预创建的图标，避免每次创建新对象
+    const marker = L.marker([p.latitude, p.longitude], {
+      icon: playbackIcon,          // 复用同一个图标实例
+      zIndexOffset: 1000,
+    }).addTo(map.value)
+    playbackMarkers.value[props.selectedDrone.mac] = marker
+  } catch (e) {
+    // 如果出错，降级为圆点（保证功能可用）
+    console.warn('Failed to create marker with icon, fallback to circleMarker', e)
+    const fallback = L.circleMarker([p.latitude, p.longitude], {
+      radius: 8,
+      color: '#ff8c00',
+      fillColor: '#ff8c00',
+      fillOpacity: 0.8,
+      weight: 2,
+    }).addTo(map.value)
+    playbackMarkers.value[props.selectedDrone.mac] = fallback
+  }
+
+  // 移动地图视角（可选）
   map.value.setView([p.latitude, p.longitude], map.value.getZoom())
 }
 
@@ -526,6 +572,7 @@ defineExpose({
   showSelectedTrajectory,
   showDroneTrajectory,
   clearTrajectories,
+  openReplayBar,
 })
 
 // ---- 生命周期 ----
@@ -556,11 +603,6 @@ onUnmounted(() => {
     map.value.remove()
     map.value = null
   }
-
-  // ❌ 彻底删除以下清理代码！
-  // if (playbackInterval) clearInterval(playbackInterval)
-  // if (pollInterval) clearInterval(pollInterval)
-  // if (ws) { ws.close(); ws = null }
 })
 </script>
 
@@ -616,7 +658,7 @@ onUnmounted(() => {
   bottom: 28px;
   left: 50%;
   transform: translateX(-50%);
-  z-index: 100;
+  z-index: 4000;
   display: flex;
   align-items: center;
   gap: 6px;

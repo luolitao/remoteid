@@ -319,7 +319,9 @@
         <button class="sidebarButton" title="Show all traces" @click="$emit('show-trajectories')">
           Trk
         </button>
-        <button class="sidebarButton" title="Clear traces" @click="$emit('clear-trajectories')">Clr</button>
+        <button class="sidebarButton" title="Clear traces" @click="$emit('clear-trajectories')">
+          Clr
+        </button>
 
         <!-- 🆕 新增：调试面板触发按钮 -->
         <button
@@ -369,6 +371,7 @@ const selectedDrone = toRef(props, 'selectedDrone')
 
 const emit = defineEmits([
   'update:selectedDrone',
+  'show-replay',        // 新增
   'close',
   'show-trajectories',
   'clear-trajectories',
@@ -395,6 +398,14 @@ watch(
       selectedDroneDetail.value = null
     }
   },
+)
+
+// 在 props 定义之后，添加 watch
+watch(
+  () => props.initialWidth,
+  (newWidth) => {
+    width.value = newWidth
+  }
 )
 
 // ---- 列配置 ----
@@ -645,8 +656,11 @@ const selectDrone = async (drone) => {
   selectedDroneDetail.value = null
   showInfoBlock.value = false
 
-  // 通知父组件
-  emit('update:selectedDrone', drone)
+  // ✅ 使用新对象触发响应式更新
+  emit('update:selectedDrone', { ...drone })
+
+  // 🆕 发射专用事件，让 MapArea 强制显示回放栏
+  emit('show-replay', { ...drone })
 
   // 更新本地变量
   localSelectedDrone.value = drone

@@ -1,10 +1,10 @@
 <template>
   <div id="layout_container">
     <!-- 左侧地图区域 -->
-    <MapArea 
-      v-show="mapOpen" 
+    <MapArea
+      v-show="mapOpen"
       ref="mapAreaRef"
-      v-model:selectedDrone="selectedDrone"
+      v-model:selected-drone="selectedDrone"
       @show-trajectories="mapAreaRef?.showAllTrajectories()"
       @clear-trajectories="mapAreaRef?.clearTrajectories()"
     />
@@ -14,10 +14,10 @@
 
     <!-- 右侧边栏 -->
     <Sidebar
-      v-show="sidebarOpen"
       ref="sidebarRef"
-      v-model:selectedDrone="selectedDrone"
+      v-model:selected-drone="selectedDrone"
       :initial-width="sidebarWidth"
+      @show-replay="mapAreaRef?.openReplayBar($event)"
       @show-trajectories="mapAreaRef?.showSelectedTrajectory()"
       @clear-trajectories="mapAreaRef?.clearTrajectories()"
     />

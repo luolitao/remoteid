@@ -1,3 +1,4 @@
+// frontend/src/utils/leaflet-setup.js
 /**
  * Leaflet 图标配置 — tar1090 风格按数据源/状态着色
  */
@@ -6,9 +7,17 @@ import iconRetinaUrl from 'leaflet/dist/images/marker-icon-2x.png'
 import iconUrl from 'leaflet/dist/images/marker-icon.png'
 import shadowUrl from 'leaflet/dist/images/marker-shadow.png'
 
+import 'leaflet/dist/leaflet.css'
+
+// 设置默认图标
+export function setupLeafletIcons() {
+  // 如果你有默认图标，可以设置
+  // 这里不设置默认，直接返回自定义图标
+}
+
 let _initialized = false
 
-export const setupLeafletIcons = () => {
+export const oldsetupLeafletIcons = () => {
   if (_initialized) return
   delete L.Icon.Default.prototype._getIconUrl
   L.Icon.Default.mergeOptions({ iconRetinaUrl, iconUrl, shadowUrl })
@@ -22,7 +31,7 @@ export const setupLeafletIcons = () => {
  * 红色 = 不合规/警告
  * 黄色 = 未知/待确认
  */
-export const createDroneIcon = (color = 'green', size = 12) => {
+export const oldcreateDroneIcon = (color = 'green', size = 12) => {
   const palette = {
     green: { bg: '#19d27a', border: '#0f9d58' },
     blue: { bg: '#56a8ff', border: '#3182ce' },
@@ -71,5 +80,46 @@ export const createDirectionIcon = (heading = 0, color = 'blue', size = 14) => {
     className: '',
     iconSize: [size, size],
     iconAnchor: [size / 2, size / 2],
+  })
+}
+
+
+/**
+ * 创建一个无人机样式的 DivIcon
+ * @param {string} color 图标颜色 (如 '#3182ce' 或 'blue')
+ * @param {number} size 图标大小 (像素)
+ * @returns {L.DivIcon}
+ */
+export function createDroneIcon(color = '#3182ce', size = 16) {
+  // 颜色映射（如果传入简写）
+  const colorMap = {
+    blue: '#3182ce',
+    green: '#38a169',
+    red: '#e53e3e',
+    orange: '#dd6b20',
+  }
+  const fillColor = colorMap[color] || color || '#3182ce'
+
+  // 无人机 SVG (四轴飞行器，俯视图)
+  const svg = `
+    <svg viewBox="0 0 24 24" fill="none" stroke="${fillColor}" stroke-width="2">
+  <circle cx="12" cy="12" r="4" fill="${fillColor}" stroke="white" stroke-width="1"/>
+  <line x1="12" y1="4" x2="12" y2="2" stroke="${fillColor}" stroke-width="2" stroke-linecap="round"/>
+  <line x1="12" y1="20" x2="12" y2="22" stroke="${fillColor}" stroke-width="2" stroke-linecap="round"/>
+  <line x1="4" y1="12" x2="2" y2="12" stroke="${fillColor}" stroke-width="2" stroke-linecap="round"/>
+  <line x1="20" y1="12" x2="22" y2="12" stroke="${fillColor}" stroke-width="2" stroke-linecap="round"/>
+  <circle cx="12" cy="3" r="1.5" fill="${fillColor}" opacity="0.6"/>
+  <circle cx="12" cy="21" r="1.5" fill="${fillColor}" opacity="0.6"/>
+  <circle cx="3" cy="12" r="1.5" fill="${fillColor}" opacity="0.6"/>
+  <circle cx="21" cy="12" r="1.5" fill="${fillColor}" opacity="0.6"/>
+</svg>
+  `
+
+  return L.divIcon({
+    html: svg,
+    className: 'drone-icon',
+    iconSize: [size, size],
+    iconAnchor: [size/2, size/2], // 中心定位
+    popupAnchor: [0, -size/2],
   })
 }
