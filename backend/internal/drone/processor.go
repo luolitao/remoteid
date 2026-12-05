@@ -26,6 +26,9 @@ type Processor struct {
 
 	macMsgCounts map[string]int
 
+	// altAbnormalCount 累计高度异常包数量，用于采样打印日志（受 mutex 保护）
+	altAbnormalCount uint64
+
 	stats struct {
 		totalDrones   int
 		totalMessages int
@@ -99,14 +102,16 @@ func (p *Processor) ProcessDroneData(mac string, messages []types.DroneMessage) 
 	if drone.Altitude == -999 || drone.Altitude == -1000 {
 		drone.Altitude = 0 // 静默忽略固件无效值
 	} else if drone.Altitude > 3000 || drone.Altitude < 10 {
-		count := 0
-		if count%0x10 == 0 {
+		// 同一个异常包会持续刷屏：首条必打，之后每 16 条采样一次。
+		// 计数器挂在 Processor 上，局部变量每次进来都归零，限流不会生效。
+		p.altAbnormalCount++
+		if p.altAbnormalCount == 1 || p.altAbnormalCount%16 == 0 {
 			slog.Warn("高度数据异常",
 				"mac", mac,
 				"altitude", drone.Altitude,
 				"raw_hex", rawHex,
+				"abnormal_total", p.altAbnormalCount,
 			)
-			count += 1
 		}
 		drone.Altitude = 0
 		debug.Debugger.Add(debug.PacketRecord{
