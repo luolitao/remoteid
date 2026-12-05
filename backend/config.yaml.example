@@ -1,0 +1,25 @@
+# config.yaml 示例配置（复制为 config.yaml 后按环境修改）
+# 环境变量可覆盖：REMOTEID_MONITOR_DB_PATH / REMOTEID_MONITOR_IFACE / REMOTEID_MONITOR_PORT / REMOTEID_MONITOR_DEBUG
+
+database:
+  path: "./remoteid.db"
+  max_connections: 3    # 树莓派 1GB 内存优化
+  cache_size: 256       # SQLite 页缓存（KB 级别，按内存调整）
+
+network:
+  interface: "wlan2"    # 监控网卡（需已设置为 monitor 模式，见 interface-monitor.sh）
+  channel: 6            # 2.4GHz 监听信道（1-165），如信道 6 = 2437 MHz
+  monitor_mode: true
+  bandwidth: 20         # 20MHz 带宽
+  antenna_gain: 20      # 天线增益
+
+api:
+  port: "8000"
+  cors:                 # 生产环境建议改为前端实际来源，如 http://rpi5.lan
+    - "*"
+
+logging:
+  level: "info"         # debug / info / warn / error
+  file: "./remoteid.log"
+
+debug: false            # true 时启用 /api/debug/* 调试接口（抓包漏斗统计与逐包 hex）

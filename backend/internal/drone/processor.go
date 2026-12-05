@@ -3,6 +3,7 @@ package drone
 import (
 	"log/slog"
 	"remoteid-monitor/internal/db"
+	"remoteid-monitor/internal/debug"
 	"remoteid-monitor/pkg/types"
 	"remoteid-monitor/pkg/ws"
 	"sort"
@@ -47,6 +48,14 @@ func NewProcessor(wsManager *ws.Manager) *Processor {
 
 // ProcessDroneData 处理无人机数据
 func (p *Processor) ProcessDroneData(mac string, messages []types.DroneMessage) {
+	// 在 ProcessDroneData 中，处理消息之前，先判断 messages 是否为空
+	if len(messages) == 0 {
+		debug.ParseFailed.Add(1)
+		return
+	}
+	// 否则解析成功
+	debug.ParseSuccess.Add(1)
+
 	p.mutex.Lock()
 	defer p.mutex.Unlock()
 
@@ -89,13 +98,23 @@ func (p *Processor) ProcessDroneData(mac string, messages []types.DroneMessage) 
 	// 高度合理性检查（仅通用高度）
 	if drone.Altitude == -999 || drone.Altitude == -1000 {
 		drone.Altitude = 0 // 静默忽略固件无效值
-	} else if drone.Altitude > 1000 || drone.Altitude < 10 {
-		slog.Warn("高度数据异常",
-			"mac", mac,
-			"altitude", drone.Altitude,
-			"raw_hex", rawHex,
-		)
+	} else if drone.Altitude > 3000 || drone.Altitude < 10 {
+		count := 0
+		if count%0x10 == 0 {
+			slog.Warn("高度数据异常",
+				"mac", mac,
+				"altitude", drone.Altitude,
+				"raw_hex", rawHex,
+			)
+			count += 1
+		}
 		drone.Altitude = 0
+		debug.Debugger.Add(debug.PacketRecord{
+			MAC:     mac,
+			Time:    time.Now(),
+			Payload: rawHex,
+			Stage:   "parse_failed",
+		})
 	}
 
 	// 更新最后活动时间

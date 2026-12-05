@@ -68,4 +68,9 @@ paths.csv
 
 # --- Build artifacts ---
 backend/remoteid-monitor
+backend/remoteid
 backend/ridparse
+
+# --- AI 助手工作目录 ---
+.workbuddy/
+.codebuddy/

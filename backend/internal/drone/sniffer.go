@@ -3,8 +3,10 @@ package drone
 import (
 	"bytes"
 	"context"
+	"encoding/hex"
 	"fmt"
 	"log/slog"
+	"remoteid-monitor/internal/debug"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -109,7 +111,6 @@ func (s *Sniffer) captureLoop(ctx context.Context, packetSource *gopacket.Packet
 			if packet == nil {
 				continue
 			}
-			s.stats.totalPackets.Add(1)
 
 			// 安全获取 RadioTap
 			signalStrength := defaultSignalStrength
@@ -135,6 +136,7 @@ func (s *Sniffer) captureLoop(ctx context.Context, packetSource *gopacket.Packet
 			switch dot11.Type {
 			case layers.Dot11TypeMgmtBeacon:
 				s.stats.beaconFrames.Add(1)
+				debug.BeaconFiltered.Add(1)
 				if beaconLayer := packet.Layer(layers.LayerTypeDot11MgmtBeacon); beaconLayer != nil {
 					if beacon, ok := beaconLayer.(*layers.Dot11MgmtBeacon); ok && beacon != nil {
 						frameBody = beacon.Payload
@@ -142,6 +144,7 @@ func (s *Sniffer) captureLoop(ctx context.Context, packetSource *gopacket.Packet
 				}
 			case layers.Dot11TypeMgmtAction:
 				s.stats.actionFrames.Add(1)
+
 				if actionLayer := packet.Layer(layers.LayerTypeDot11MgmtAction); actionLayer != nil {
 					if action, ok := actionLayer.(*layers.Dot11MgmtAction); ok && action != nil {
 						frameBody = action.Payload
@@ -176,6 +179,7 @@ func (s *Sniffer) parseTagsAndProcess(ieList []byte, mac string, rssi int) {
 			if ridPayload[0] == 0xFA && ridPayload[1] == 0x0B &&
 				ridPayload[2] == 0xBC && ridPayload[3] == 0x0D {
 				found = true
+				debug.OUIFiltered.Add(1)
 				break // 只要找到一个 OUI 就发送整个 ieList
 			}
 		}
@@ -195,11 +199,20 @@ func (s *Sniffer) handleRemoteID(ieList []byte, mac string, rssi int) {
 
 	s.stats.dronesDetected.Add(1)
 
+	debug.Debugger.Add(debug.PacketRecord{
+		MAC:     mac,
+		RSSI:    rssi,
+		Time:    time.Now(),
+		Payload: hex.EncodeToString(ieList),
+		Stage:   "oui_filtered",
+	})
+
 	if count == 1 || count%100 == 0 {
 		slog.Info("📡 捕获到 Remote ID 信标",
 			"mac", mac,
 			"signal_dbm", rssi,
 			"msg_count", count,
+			"Payload hex", hex.EncodeToString(ieList),
 		)
 	}
 

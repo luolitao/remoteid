@@ -28,7 +28,7 @@ type PacketRecord struct {
 }
 
 // Debugger 有界环形缓存（默认保留最近 200 条，防止 OOM）
-var Debugger = newDebugger(200)
+var Debugger = NewDebugger(200)
 
 type debugger struct {
 	mu      sync.Mutex
@@ -36,7 +36,7 @@ type debugger struct {
 	cap     int
 }
 
-func newDebugger(cap int) *debugger {
+func NewDebugger(cap int) *debugger {
 	return &debugger{cap: cap, records: make([]PacketRecord, 0, cap)}
 }
 
@@ -71,4 +71,9 @@ func ResetStats() {
 	OUIFiltered.Store(0)
 	ParseSuccess.Store(0)
 	ParseFailed.Store(0)
+}
+
+func ResetAll() {
+	ResetStats()
+	Debugger = NewDebugger(200) // 或者直接创建新的 debugger
 }
