@@ -1,9 +1,9 @@
 // ridparse — Remote ID Monitor 数据解析命令行工具
 //
 // 支持三种模式：
-//   1. 实时抓包:   ridparse -iface wlan1
-//   2. 离线分析:   ridparse -file capture.pcap
-//   3. TUI 监控:   ridparse -tui [-url http://rpi5.lan:8000]
+//  1. 实时抓包:   ridparse -iface wlan1
+//  2. 离线分析:   ridparse -file capture.pcap
+//  3. TUI 监控:   ridparse -tui [-url http://rpi5.lan:8000]
 //
 // TUI 模式通过 HTTP API + WebSocket 连接后端服务，在终端内实时展示无人机列表，
 // 支持自动刷新、连接状态指示、在线时长统计。
@@ -667,25 +667,25 @@ func printDroneInfo(mac, standard string, messages []types.DroneMessage, signal 
 		switch msg.MessageType {
 		case "basic_id":
 			if v, ok := msg.Data["uas_id"]; ok && v != "" {
-				uasID = v
+				uasID = asString(v)
 			}
 			if v, ok := msg.Data["ua_type"]; ok && v != "" {
-				uaType = v
+				uaType = asString(v)
 			}
 		case "location":
 			if v, ok := msg.Data["latitude"]; ok {
-				lat = v
+				lat = asString(v)
 			}
 			if v, ok := msg.Data["longitude"]; ok {
-				lon = v
+				lon = asString(v)
 			}
 			if v, ok := msg.Data["altitude_baro"]; ok {
-				alt = v
+				alt = asString(v)
 			} else if v, ok := msg.Data["altitude_geo"]; ok {
-				alt = v
+				alt = asString(v)
 			}
 			if v, ok := msg.Data["speed_h"]; ok {
-				speed = v
+				speed = asString(v)
 			}
 		}
 	}
@@ -737,3 +737,12 @@ func truncate(s string, maxLen int) string {
 }
 
 var _ = binary.LittleEndian
+
+// asString 把 DroneMessage.Data 里的混合类型（string / float64 / int）统一成字符串。
+// Data 的类型在改为 map[string]any 之后，这里直接用 v 赋值会编译不过。
+func asString(v any) string {
+	if s, ok := v.(string); ok {
+		return s
+	}
+	return fmt.Sprintf("%v", v)
+}
